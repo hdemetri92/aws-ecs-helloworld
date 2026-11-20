@@ -2,7 +2,7 @@
 
 A portfolio project demonstrating a FastAPI service on Amazon ECS Fargate, a
 static frontend on private S3, CloudFront delivery, modular Terraform, and
-path-aware GitHub Actions deployments using AWS OIDC.
+path-aware GitHub Actions deployments using AWS access keys.
 
 ## Project documentation
 

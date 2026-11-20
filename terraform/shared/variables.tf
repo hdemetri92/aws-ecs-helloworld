@@ -2,7 +2,7 @@
 variable "aws_region" {
   description = "Primary AWS region for shared resources and the production application."
   type        = string
-  default     = "us-east-1"
+  default     = "us-east-2"
 }
 
 # Name prefix used for shared resources such as the GitHub deploy role.
@@ -38,26 +38,6 @@ variable "create_route53_zone" {
   description = "Create a Route 53 hosted zone for domain_name. Registrar delegation remains a manual prerequisite."
   type        = bool
   default     = false
-}
-
-# Repository whose protected production environment may assume the deploy role.
-variable "github_repository" {
-  description = "GitHub repository allowed to deploy, in owner/repository format."
-  type        = string
-}
-
-# Branch restricted by the GitHub environment's deployment policy.
-variable "github_branch" {
-  description = "Branch whose production GitHub environment may assume the deployment role."
-  type        = string
-  default     = "main"
-}
-
-# Reuse an account OIDC provider when one already exists.
-variable "github_oidc_provider_arn" {
-  description = "Existing GitHub OIDC provider ARN; leave empty to create one."
-  type        = string
-  default     = ""
 }
 
 # Pre-created S3 bucket containing independent shared and production state files.

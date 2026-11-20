@@ -52,14 +52,14 @@ output "cloudfront_enabled" {
   value       = local.domain_enabled
 }
 
-# Role ARN to configure as the GitHub Actions AWS_ROLE_ARN variable.
-output "github_actions_role_arn" {
-  description = "ARN of the GitHub Actions OIDC deployment role."
-  value       = aws_iam_role.github_actions.arn
+# Create an access key for this user in the console for the AWS_ACCESS_KEY_ID secret.
+output "github_actions_user_name" {
+  description = "IAM user whose access key the deployment workflows use."
+  value       = aws_iam_user.github_actions.name
 }
 
-# Role ARN to configure as the GitHub Actions AWS_PLAN_ROLE_ARN variable.
-output "github_plan_role_arn" {
-  description = "ARN of the read-only GitHub Actions role used for pull request plans."
-  value       = aws_iam_role.github_plan.arn
+# Create an access key for this user in the console for the AWS_PLAN_* secrets.
+output "github_plan_user_name" {
+  description = "Read-only IAM user whose access key the pull request plan job uses."
+  value       = aws_iam_user.github_plan.name
 }

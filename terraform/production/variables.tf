@@ -2,7 +2,7 @@
 variable "aws_region" {
   description = "AWS region for production resources."
   type        = string
-  default     = "us-east-1"
+  default     = "us-east-2"
 }
 
 # Prefix that keeps production resource names grouped together.

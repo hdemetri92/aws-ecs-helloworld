@@ -1,40 +1,9 @@
-# Register GitHub's OIDC issuer only when the account does not already have it.
-resource "aws_iam_openid_connect_provider" "github" {
-  count = var.github_oidc_provider_arn == "" ? 1 : 0
-
-  url            = "https://token.actions.githubusercontent.com"
-  client_id_list = ["sts.amazonaws.com"]
-}
-
-# Select the caller-supplied account provider or the provider created above.
-locals {
-  github_oidc_provider_arn = var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn : try(aws_iam_openid_connect_provider.github[0].arn, null)
-}
-
-# Allow only this repository's protected production environment to assume AWS.
-resource "aws_iam_role" "github_actions" {
+# The account's service control policies block GitHub OIDC, so the workflows
+# authenticate with access keys that belong to these two dedicated IAM users.
+# Access keys are intentionally NOT managed by Terraform so the secrets never
+# enter state; create them in the console and store them as GitHub secrets.
+resource "aws_iam_user" "github_actions" {
   name = "${var.project_name}-github-actions"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Federated = local.github_oidc_provider_arn
-      }
-      Action = "sts:AssumeRoleWithWebIdentity"
-      # GitHub's environment subject prevents untrusted branches from deploying.
-      Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}",
-            "repo:${var.github_repository}:environment:production"
-          ]
-        }
-      }
-    }]
-  })
 
   tags = {
     Name = "${var.project_name}-github-actions"
@@ -42,26 +11,8 @@ resource "aws_iam_role" "github_actions" {
 }
 
 # Read-only identity for pull request plans; it cannot change infrastructure.
-resource "aws_iam_role" "github_plan" {
+resource "aws_iam_user" "github_plan" {
   name = "${var.project_name}-github-plan"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Federated = local.github_oidc_provider_arn
-      }
-      Action = "sts:AssumeRoleWithWebIdentity"
-      # The pull_request subject is only issued for PRs from this repository's branches.
-      Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:pull_request"
-        }
-      }
-    }]
-  })
 
   tags = {
     Name = "${var.project_name}-github-plan"
@@ -69,9 +20,9 @@ resource "aws_iam_role" "github_plan" {
 }
 
 # Restrict PR plans to read-only discovery for resources managed by this stack.
-resource "aws_iam_role_policy" "github_plan_read" {
+resource "aws_iam_user_policy" "github_plan_read" {
   name = "${var.project_name}-github-plan-read"
-  role = aws_iam_role.github_plan.id
+  user = aws_iam_user.github_plan.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -109,9 +60,9 @@ resource "aws_iam_role_policy" "github_plan_read" {
 }
 
 # State is read-only: PR plans run with -lock=false, so no write access is granted.
-resource "aws_iam_role_policy" "github_plan_state" {
+resource "aws_iam_user_policy" "github_plan_state" {
   name = "${var.project_name}-github-plan-state"
-  role = aws_iam_role.github_plan.id
+  user = aws_iam_user.github_plan.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -134,15 +85,15 @@ resource "aws_iam_role_policy" "github_plan_state" {
 }
 
 # Deployment policy used by the workflow to push images and apply both roots.
-resource "aws_iam_role_policy" "github_actions" {
+resource "aws_iam_user_policy" "github_actions" {
   name = "${var.project_name}-github-actions-deploy"
-  role = aws_iam_role.github_actions.id
+  user = aws_iam_user.github_actions.name
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       # The build publishes images to ECR; these broad permissions should be
-      # narrowed to the application repository for a stricter deployment role.
+      # narrowed to the application repository for a stricter deployment user.
       {
         Effect   = "Allow"
         Action   = ["ecr:*"]
@@ -237,67 +188,23 @@ resource "aws_iam_role_policy" "github_actions" {
         ]
         Resource = "arn:aws:iam::*:role/${var.project_name}-task*"
       },
-      # OIDC provider lifecycle is needed only during initial account setup.
+      # Read-only on the pipeline users so shared plans can refresh them. The
+      # pipeline cannot edit its own permissions; change them with a local apply.
       {
         Effect = "Allow"
         Action = [
-          "iam:GetOpenIDConnectProvider",
-          "iam:CreateOpenIDConnectProvider",
-          "iam:DeleteOpenIDConnectProvider",
-          "iam:ListOpenIDConnectProviders",
-          "iam:TagOpenIDConnectProvider",
-          "iam:UntagOpenIDConnectProvider"
+          "iam:GetUser",
+          "iam:GetUserPolicy",
+          "iam:ListAccessKeys",
+          "iam:ListAttachedUserPolicies",
+          "iam:ListGroupsForUser",
+          "iam:ListUserPolicies",
+          "iam:ListUserTags"
         ]
-        Resource = "*"
-      },
-      # Allow Terraform to manage this workflow role's policy and trust.
-      {
-        Effect = "Allow"
-        Action = [
-          "iam:GetRole",
-          "iam:CreateRole",
-          "iam:DeleteRole",
-          "iam:PutRolePolicy",
-          "iam:DeleteRolePolicy",
-          "iam:GetRolePolicy",
-          "iam:TagRole",
-          "iam:UntagRole"
+        Resource = [
+          aws_iam_user.github_actions.arn,
+          aws_iam_user.github_plan.arn
         ]
-        Resource = "arn:aws:iam::*:role/${var.project_name}-github-actions"
-      },
-      # Keep the workflow role's own policy changes within its named role.
-      {
-        Effect = "Allow"
-        Action = [
-          "iam:AttachRolePolicy",
-          "iam:CreateRole",
-          "iam:DeleteRole",
-          "iam:DeleteRolePolicy",
-          "iam:DetachRolePolicy",
-          "iam:GetRole",
-          "iam:GetRolePolicy",
-          "iam:ListAttachedRolePolicies",
-          "iam:ListRolePolicies",
-          "iam:PutRolePolicy",
-          "iam:TagRole",
-          "iam:UntagRole",
-          "iam:UpdateAssumeRolePolicy"
-        ]
-        Resource = "arn:aws:iam::*:role/${var.project_name}-github-plan"
-      },
-      # Keep the workflow role's own policy changes within its named role.
-      {
-        Effect = "Allow"
-        Action = [
-          "iam:GetRole",
-          "iam:GetRolePolicy",
-          "iam:PutRolePolicy",
-          "iam:DeleteRolePolicy",
-          "iam:UpdateAssumeRolePolicy",
-          "iam:TagRole",
-          "iam:UntagRole"
-        ]
-        Resource = "arn:aws:iam::*:role/${var.project_name}-github-actions"
       },
       # AWS creates service-linked roles for ECS, scaling, ALB, and RDS services.
       {

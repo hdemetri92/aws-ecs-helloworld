@@ -11,9 +11,10 @@ so tasks can pull images, write logs, and reach approved external services
 without public IPs. An optional PostgreSQL RDS instance sits in isolated
 database subnets; its security group accepts traffic only from the application
 task security group. Terraform composes reusable network, service, and
-database modules. GitHub Actions validates pull requests and uses OIDC with a
-protected production environment to publish the frontend and immutable
-application images, then apply reviewed Terraform plans.
+database modules. GitHub Actions validates pull requests and uses IAM user
+access keys (stored as GitHub secrets) with a protected production environment
+to publish the frontend and immutable application images, then apply reviewed
+Terraform plans.
 
 For implementation details, see the guides for the
 [application and frontend](./application.md),
@@ -116,9 +117,11 @@ connections; they do not make a private task publicly addressable.
 
 ## Identities: keep the roles distinct
 
-- **GitHub Actions roles:** separate deployment and read-only plan roles are
-  assumed through GitHub OIDC. The production environment protects deploy
-  operations; no static AWS keys are used.
+- **GitHub Actions users:** separate deployment and read-only plan IAM users
+  authenticate with access keys stored as GitHub secrets, because the account's
+  service control policies block GitHub OIDC. Keys are created in the console,
+  never in Terraform state, and should be rotated regularly. The production
+  environment gates the production apply.
 - **ECS task execution role:** assumed by the ECS agent to pull from ECR and
   publish container logs. It has the AWS-managed
   `AmazonECSTaskExecutionRolePolicy`.
@@ -134,7 +137,7 @@ connections; they do not make a private task publicly addressable.
 
 Terraform roots, modules, remote state, and bootstrap procedures are documented
 in the [Terraform infrastructure guide](./terraform-infrastructure.md).
-Pull-request checks, path-aware deployment sequencing, OIDC setup, and
+Pull-request checks, path-aware deployment sequencing, credential setup, and
 production approvals are documented in the
 [deployment workflows guide](./deployment-workflows.md). The FastAPI and
 frontend implementation is covered by the [application guide](./application.md).
