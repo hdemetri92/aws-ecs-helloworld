@@ -1,5 +1,5 @@
-# The account's service control policies block GitHub OIDC, so the workflows
-# authenticate with access keys that belong to these two dedicated IAM users.
+# GitHub Actions authenticates with access keys belonging to these dedicated
+# IAM users.
 # Access keys are intentionally NOT managed by Terraform so the secrets never
 # enter state; create them in the console and store them as GitHub secrets.
 resource "aws_iam_user" "github_actions" {
