@@ -1,8 +1,10 @@
 # Deployment Workflows
 
 GitHub Actions validates pull requests and deploys changes from `main`. The
-workflows use GitHub OIDC for AWS access; do not configure long-lived AWS
-access keys in repository secrets.
+workflows authenticate to AWS with access keys for two dedicated IAM users
+created by the shared Terraform root. GitHub OIDC is not used because the AWS
+account's service control policies block creating OIDC providers. Keep the keys
+in GitHub secrets only, rotate them regularly, and never commit them.
 
 ## Workflow files
 
@@ -55,26 +57,34 @@ Add these repository Actions variables:
 | --- | --- |
 | `AWS_REGION` | Deployment region |
 | `TF_STATE_BUCKET` | S3 bucket created by the state-bootstrap root |
-| `AWS_ROLE_ARN` | Deployment role ARN from `terraform -chdir=terraform/shared output -raw github_actions_role_arn` |
-| `AWS_PLAN_ROLE_ARN` | Read-only PR plan role ARN from `terraform -chdir=terraform/shared output -raw github_plan_role_arn` |
 | `DOMAIN_NAME` | Optional apex domain; leave unset for ALB HTTP mode |
 | `ROUTE53_ZONE_ID` | Optional existing Route 53 hosted-zone ID |
 | `CREATE_ROUTE53_ZONE` | Set to `true` when shared Terraform creates the zone |
-| `GITHUB_OIDC_PROVIDER_ARN` | Optional existing GitHub OIDC provider ARN |
+| `AWS_PLAN_ENABLED` | Set to `true` to run read-only plans on pull requests |
 | `ENABLE_DATABASE` | Optional `true` to enable PostgreSQL |
 | `DATABASE_MULTI_AZ` | Optional `true` to enable Multi-AZ RDS |
 | `DATABASE_DELETION_PROTECTION` | Optional `true` to protect RDS from deletion |
 
-The shared Terraform root configures the deployment and plan roles. The
-deployment role trusts the repository's `main` branch for shared planning and
-the `production` GitHub environment for protected production operations. The
-plan role is intended for same-repository pull requests; fork PRs do not
-receive AWS credentials.
+Add these repository Actions secrets. Create each access key in the IAM
+console (Users, the user, Security credentials, Create access key) so the
+secret never enters Terraform state:
+
+| Secret | Purpose |
+| --- | --- |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Access key for the `hello-saas-github-actions` deployment user |
+| `AWS_PLAN_ACCESS_KEY_ID` / `AWS_PLAN_SECRET_ACCESS_KEY` | Access key for the read-only `hello-saas-github-plan` user (only needed when `AWS_PLAN_ENABLED` is `true`) |
+
+The shared Terraform root creates the two users and their policies. The
+deployment user can plan and apply both roots, push images, and publish the
+frontend, but it can only read its own IAM user definition. Changes to the
+pipeline users' permissions therefore need a local `terraform apply` of the
+shared root by an administrator. The plan user is read-only and intended for
+same-repository pull requests; fork PRs do not receive secrets.
 
 ## First deployment and manual publishing
 
 The state-bootstrap and shared roots must be initialized before automated
-deployments can use the remote states or OIDC roles. Follow the
+deployments can use the remote states or the pipeline IAM users. Follow the
 [Terraform infrastructure guide](./terraform-infrastructure.md) to bootstrap
 those prerequisites.
 

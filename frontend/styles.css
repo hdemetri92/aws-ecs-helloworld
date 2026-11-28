@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #172033;
+  background: #f3f6fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 12% 14%, rgb(191 219 254 / 58%), transparent 34%),
+    radial-gradient(ellipse at 88% 86%, rgb(221 214 254 / 58%), transparent 34%),
+    #f3f6fb;
+}
+
+.welcome-card {
+  width: min(100%, 620px);
+  padding: clamp(32px, 7vw, 64px);
+  border: 1px solid #e3e9f2;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 24px 70px rgb(27 43 71 / 12%);
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 25px;
+  color: #53627a;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22a06b;
+  box-shadow: 0 0 0 4px #e1f5ec;
+}
+
+h1 {
+  margin: 0;
+  color: #172033;
+  font-size: clamp(2.2rem, 7vw, 3.8rem);
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+.intro {
+  max-width: 420px;
+  margin: 20px auto 30px;
+  color: #64728a;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+button {
+  min-height: 50px;
+  padding: 0 25px;
+  border: 0;
+  border-radius: 12px;
+  background: #3157d5;
+  box-shadow: 0 8px 18px rgb(49 87 213 / 24%);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #2448c2;
+  box-shadow: 0 11px 22px rgb(49 87 213 / 30%);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+button:focus-visible {
+  outline: 3px solid #9bb2ff;
+  outline-offset: 4px;
+}
+
+.hello-message {
+  min-height: 1.6em;
+  margin: 20px 0 0;
+  color: #3157d5;
+  font-weight: 600;
+}
+
+.footer-note {
+  margin-top: 35px;
+  padding-top: 22px;
+  border-top: 1px solid #edf0f5;
+  color: #8994a6;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

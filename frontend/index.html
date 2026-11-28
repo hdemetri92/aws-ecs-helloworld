@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A simple, interactive Hello SaaS landing page."
+    />
+    <title>Hello SaaS | Welcome</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="welcome-card">
+      <div class="eyebrow"><span class="status-dot"></span> Hello SaaS is online</div>
+      <h1>Welcome to the hello world landing page!</h1>
+      <p class="intro">
+        A tiny hello-world app, running on AWS and ready for the cloud.
+      </p>
+      <button id="hello-button" type="button">Say hello</button>
+      <p id="hello-message" class="hello-message" aria-live="polite"></p>
+      <div class="footer-note">Frontend on CloudFront · API on FastAPI and ECS</div>
+    </main>
+    <script>
+      const button = document.querySelector("#hello-button");
+      const message = document.querySelector("#hello-message");
+
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        message.textContent = "Contacting the API…";
+
+        try {
+          const response = await fetch("/api/hello");
+          if (!response.ok) {
+            throw new Error(`API responded with ${response.status}`);
+          }
+
+          const result = await response.json();
+          message.textContent = result.message;
+        } catch {
+          message.textContent = "Sorry, the hello service is unavailable.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

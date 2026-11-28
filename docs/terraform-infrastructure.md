@@ -19,7 +19,7 @@ terraform/
 ### Shared root
 
 [`terraform/shared`](../terraform/shared) owns account/environment resources
-consumed by deployments: the GitHub OIDC roles, immutable ECR repository,
+consumed by deployments: the GitHub Actions IAM users, immutable ECR repository,
 private versioned frontend bucket, optional Route 53 hosted zone, and
 DNS-validated ACM certificates. CloudFront's viewer certificate is requested
 in `us-east-1`; the ALB certificate is requested in the configured AWS region.
@@ -69,7 +69,6 @@ not create AWS resources.
 ```sh
 export AWS_REGION=us-east-2
 export TF_STATE_BUCKET=terraform-state-bucket-helloworld
-export GITHUB_REPOSITORY=hdemetri92/aws-ecs-helloworld
 
 terraform -chdir=terraform/shared/state-bootstrap init
 terraform -chdir=terraform/shared/state-bootstrap apply \
@@ -89,13 +88,13 @@ terraform -chdir=terraform/shared init \
 
 terraform -chdir=terraform/shared apply \
   -var="aws_region=$AWS_REGION" \
-  -var="github_repository=$GITHUB_REPOSITORY" \
   -var="terraform_state_bucket=$TF_STATE_BUCKET"
 ```
 
-Configure the GitHub Actions variables and `production` environment described
-in the [deployment workflows guide](./deployment-workflows.md) after the
-shared outputs exist.
+Configure the GitHub Actions variables, secrets, and `production` environment
+described in the [deployment workflows guide](./deployment-workflows.md) after
+the shared apply. Create the access keys for the `hello-saas-github-actions`
+and `hello-saas-github-plan` users in the IAM console.
 
 ## Optional GoDaddy domain setup
 
@@ -108,7 +107,6 @@ First create only the hosted zone and obtain its nameservers:
 ```sh
 terraform -chdir=terraform/shared apply -target=aws_route53_zone.main \
   -var="aws_region=$AWS_REGION" \
-  -var="github_repository=$GITHUB_REPOSITORY" \
   -var="terraform_state_bucket=$TF_STATE_BUCKET" \
   -var="domain_name=datumintellectus.com" \
   -var="create_route53_zone=true"
