@@ -1,22 +1,21 @@
-# CloudFront's AWS-managed prefix list is the only accepted ALB origin source
-# when the custom-domain distribution is enabled.
+# CloudFront is the only accepted ALB source when its distribution is enabled.
 data "aws_ec2_managed_prefix_list" "cloudfront" {
   count = var.cloudfront_enabled ? 1 : 0
   name  = "com.amazonaws.global.cloudfront.origin-facing"
 }
 
-# The ALB is the public ingress boundary; restrict it to CloudFront when enabled.
+# The ALB is the public ingress boundary; direct HTTPS works without CloudFront.
 resource "aws_security_group" "load_balancer" {
   name        = "${var.name}-alb"
   description = "Public HTTP ingress to the application load balancer"
   vpc_id      = var.vpc_id
 
-  # Keep direct HTTP available only for the no-domain learning configuration.
+  # HTTP is open for redirects or domainless study mode.
   dynamic "ingress" {
     for_each = var.cloudfront_enabled ? [] : [true]
 
     content {
-      description = "HTTP for the domainless study configuration"
+      description = "Public HTTP for redirects or domainless study mode"
       from_port   = 80
       to_port     = 80
       protocol    = "tcp"
@@ -24,7 +23,7 @@ resource "aws_security_group" "load_balancer" {
     }
   }
 
-  # In the CDN configuration, accept only HTTPS from CloudFront origin nodes.
+  # In CDN mode, accept only CloudFront; otherwise allow direct HTTPS clients.
   dynamic "ingress" {
     for_each = var.cloudfront_enabled ? [true] : []
 
@@ -34,6 +33,18 @@ resource "aws_security_group" "load_balancer" {
       to_port         = 443
       protocol        = "tcp"
       prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront[0].id]
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.alb_https_enabled && !var.cloudfront_enabled ? [true] : []
+
+    content {
+      description = "Public HTTPS for direct application access"
+      from_port   = 443
+      to_port     = 443
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
     }
   }
 
@@ -208,21 +219,28 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
-# Serve HTTP directly for study mode, or redirect HTTP to TLS when using CloudFront.
+# Redirect to TLS whenever an ALB certificate is configured; otherwise forward HTTP.
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.app.arn
   port              = 80
   protocol          = "HTTP"
 
-  default_action {
-    type = var.cloudfront_enabled ? "redirect" : "forward"
+  dynamic "default_action" {
+    for_each = var.alb_https_enabled ? [] : [true]
 
-    target_group_arn = var.cloudfront_enabled ? null : aws_lb_target_group.app.arn
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.app.arn
+    }
+  }
 
-    dynamic "redirect" {
-      for_each = var.cloudfront_enabled ? [true] : []
+  dynamic "default_action" {
+    for_each = var.alb_https_enabled ? [true] : []
 
-      content {
+    content {
+      type = "redirect"
+
+      redirect {
         port        = "443"
         protocol    = "HTTPS"
         status_code = "HTTP_301"
@@ -231,9 +249,9 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-# The regional certificate secures CloudFront-to-ALB origin traffic.
+# The regional certificate secures direct clients or CloudFront-to-ALB traffic.
 resource "aws_lb_listener" "https" {
-  count = var.cloudfront_enabled ? 1 : 0
+  count = var.alb_https_enabled ? 1 : 0
 
   load_balancer_arn = aws_lb.app.arn
   port              = 443

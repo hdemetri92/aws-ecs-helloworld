@@ -3,8 +3,8 @@
 # Shared Terraform is applied before production when shared files change;
 # production changes and application image releases use a reviewed plan and
 # the protected production environment. Infrastructure-only changes reuse the
-# image already running in ECS, and frontend-only changes publish to S3 and
-# invalidate CloudFront without applying Terraform. State bootstrap is
+# image already running in ECS. Frontend changes rebuild the application image;
+# CloudFront-enabled deployments also publish the S3 frontend. State bootstrap is
 # validated but never automatically applied. Manual dispatch runs the full
 # deployment path.
 name: Plan and deploy infrastructure
@@ -61,6 +61,7 @@ jobs:
               - 'terraform/modules/**'
             app:
               - 'python_service/**'
+              - 'frontend/**'
               - 'Dockerfile'
               - '.dockerignore'
               - 'requirements.txt'
@@ -146,6 +147,7 @@ jobs:
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME || '' }}
       TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID || '' }}
       TF_VAR_create_route53_zone: ${{ vars.CREATE_ROUTE53_ZONE || 'true' }}
+      TF_VAR_enable_cloudfront: ${{ vars.ENABLE_CLOUDFRONT || 'false' }}
       TF_VAR_terraform_state_bucket: ${{ vars.TF_STATE_BUCKET }}
     steps:
       - name: Check out source

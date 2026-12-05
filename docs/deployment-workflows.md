@@ -24,9 +24,8 @@ in GitHub secrets only, rotate them regularly, and never commit them.
 | --- | --- |
 | `terraform/shared/**` (excluding state bootstrap) | Validate and plan shared and production on PR. On `main`, plan/apply shared first, then plan and gate production. |
 | `terraform/production/**` or `terraform/modules/**` | Validate and plan production. On `main`, deploy production without applying shared. |
-| `python_service/**`, Dockerfile, `.dockerignore`, or runtime dependencies | Run app tests and build the container. On `main`, push an immutable image and deploy it through the production plan. |
+| `python_service/**`, `frontend/**`, Dockerfile, `.dockerignore`, or runtime dependencies | Run app tests and build the container. On `main`, push an immutable image and deploy it through the production plan. |
 | `tests/**` or development-only dependencies | Run app tests and build checks on pull requests; these changes alone do not publish a new application image on `main`. |
-| `frontend/**` only | No Terraform plan or ECS image build. On `main`, publish the frontend to S3 and invalidate CloudFront. |
 | `terraform/shared/state-bootstrap/**` | Validate the bootstrap root; it is not automatically applied. |
 
 Production consumes outputs from shared Terraform state, so shared changes
@@ -60,6 +59,7 @@ Add these repository Actions variables:
 | `DOMAIN_NAME` | Optional apex domain; leave unset for ALB HTTP mode |
 | `ROUTE53_ZONE_ID` | Optional existing Route 53 hosted-zone ID |
 | `CREATE_ROUTE53_ZONE` | Set to `true` when shared Terraform creates the zone |
+| `ENABLE_CLOUDFRONT` | Optional `true` only after AWS account approval; defaults to direct ALB delivery |
 | `PRODUCTION_SUBDOMAIN` | Production hostname label; defaults to `prod` |
 | `AWS_PLAN_ENABLED` | Set to `true` to run read-only plans on pull requests |
 | `ENABLE_DATABASE` | Optional `true` to enable PostgreSQL |
@@ -89,8 +89,8 @@ deployments can use the remote states or the pipeline IAM users. Follow the
 [Terraform infrastructure guide](./terraform-infrastructure.md) to bootstrap
 those prerequisites.
 
-The standalone frontend workflow is for manually republishing existing
-frontend assets. It requires the shared bucket and production CloudFront
-distribution to exist. Normal frontend-only pushes are published by
-`deploy.yml`; infrastructure changes that affect frontend delivery publish
-after the protected production apply.
+Frontend changes rebuild and deploy the ECS image so the ALB-hosted frontend
+stays current. When CloudFront is enabled, the deployment also synchronizes the
+frontend to S3 and invalidates the distribution. The standalone frontend
+workflow remains available for manually republishing assets to an existing
+CloudFront distribution.

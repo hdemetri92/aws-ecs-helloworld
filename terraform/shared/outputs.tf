@@ -48,8 +48,8 @@ output "alb_certificate_arn" {
 
 # Signals whether production should create CloudFront and custom DNS records.
 output "cloudfront_enabled" {
-  description = "Whether production can create a custom-domain HTTPS CloudFront distribution."
-  value       = local.domain_enabled
+  description = "Whether the custom-domain CloudFront distribution is enabled."
+  value       = local.cloudfront_enabled
 }
 
 # Create an access key for this user in the console for the AWS_ACCESS_KEY_ID secret.

@@ -2,10 +2,12 @@
 
 ## Project overview
 
-This project deploys a static frontend and FastAPI service to AWS. CloudFront
-serves the frontend from a private S3 bucket and routes API requests to an
-internet-facing Application Load Balancer. The ALB forwards requests to an
-ECS Fargate service running at least two tasks in private application subnets.
+This project deploys a static frontend and FastAPI service to AWS. By default,
+the ECS container serves the frontend and API behind an internet-facing
+Application Load Balancer with direct ALB HTTPS. CloudFront can optionally
+serve the frontend from a private S3 bucket and route API requests through the
+ALB when the AWS account is approved to create distributions. The ALB forwards
+requests to an ECS Fargate service running at least two tasks in private application subnets.
 Each private subnet routes outbound traffic through a same-AZ NAT Gateway,
 so tasks can pull images, write logs, and reach approved external services
 without public IPs. An optional PostgreSQL RDS instance sits in isolated
@@ -25,9 +27,10 @@ For implementation details, see the guides for the
 
 ```mermaid
 flowchart TB
-    User[Browser / client] -->|HTTPS| CF[CloudFront]
+    User[Browser / client] -->|Optional HTTPS| CF[CloudFront]
     CF -->|Static HTML and CSS| S3[Private frontend S3 bucket]
     CF -->|/api/* and /health| ALB
+    User -->|Direct HTTPS| ALB
     subgraph VPC["VPC 10.0.0.0/16"]
       subgraph AZA["Availability Zone A"]
         ALBA[Public subnet\nALB node]
@@ -99,14 +102,15 @@ connections; they do not make a private task publicly addressable.
 
 ## Request path
 
-1. When a custom domain is configured, Route 53 resolves the hostname to
-   CloudFront. Without a domain, clients use the ALB DNS endpoint directly.
-2. CloudFront serves static files from the private S3 bucket and routes
-   `/api/*` and `/health` requests to the ALB. CloudFront redirects viewer
-   HTTP requests to HTTPS.
-3. With CloudFront enabled, the ALB accepts HTTPS origin traffic from
-   CloudFront's origin-facing prefix list. Without CloudFront, the ALB exposes
-   the study service over HTTP.
+1. With CloudFront enabled, Route 53 resolves custom hostnames to CloudFront;
+   otherwise, aliases point directly to the ALB. Without a domain, clients can
+   use the ALB DNS endpoint.
+2. CloudFront serves static files from private S3 and routes `/api/*` and
+   `/health` requests to the ALB. In direct mode, the ECS container serves the
+   frontend, API, and health check through the ALB.
+3. CloudFront mode restricts ALB HTTPS ingress to CloudFront's origin-facing
+   prefix list. Direct-domain mode uses the regional ACM certificate on the
+   ALB and redirects HTTP to HTTPS. Domainless study mode uses HTTP.
 4. The ALB forwards requests to an IP target group on port 8000 and health
    checks `/health`.
 5. The task security group allows port 8000 only from the ALB security group.
@@ -153,11 +157,12 @@ NAT Gateways and RDS is slower and incurs cost.
 - **Availability:** tasks and ALB span AZs, desired count is at least two, and
   per-AZ NAT avoids a single egress-AZ dependency. The starter's RDS is
   single-AZ unless explicitly changed.
-- **Ingress security:** CloudFront serves the frontend from a private S3
-  origin with OAC, forwards API and health paths to the ALB, and adds managed
-  security response headers. The ALB accepts origin traffic only from
-  CloudFront's origin-facing prefix list. ALB access logs are encrypted and
-  retained for 90 days; a production service should add WAF and rate limits.
+- **Ingress security:** Optional CloudFront serves the frontend from a private
+  S3 origin with OAC, forwards API and health paths, and adds managed security
+  response headers. In that mode the ALB accepts traffic only from
+  CloudFront's origin-facing prefix list; direct mode serves HTTPS from the
+  ALB. ALB access logs are encrypted and retained for 90 days; a production
+  service should add WAF and rate limits.
 - **Scaling:** CPU target tracking adjusts ECS desired count. In a real service,
   scale on request count/latency and queue depth where they better represent
   demand, and configure ALB target response alarms.
@@ -176,10 +181,10 @@ NAT Gateways and RDS is slower and incurs cost.
 - **Supply chain:** commit lock files, scan images, use immutable tags, pin
   third-party Actions to full commit SHAs in a production pipeline, and
   consider image signing and provenance attestations.
-- **TLS/WAF/DNS:** custom DNS and HTTPS through CloudFront and ACM are
-  optional. Without a configured domain, the study deployment exposes the ALB
-  over HTTP. A public SaaS service should use HTTPS-only access and consider
-  AWS WAF/rate limits.
+- **TLS/WAF/DNS:** custom DNS and HTTPS through the ALB are supported without
+  CloudFront; CloudFront remains optional. Without a configured domain, the
+  study deployment exposes the ALB over HTTP. A public SaaS service should
+  use HTTPS-only access and consider AWS WAF/rate limits.
 - **Permissions:** the sample deployment policy is intentionally explicit but
   still broad for infrastructure creation. Validate it with IAM Access
   Analyzer and scope it to the deployment account/resources before production.

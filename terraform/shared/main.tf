@@ -141,14 +141,15 @@ resource "aws_route53_zone" "main" {
 
 # Reuse an existing zone if supplied, otherwise use the newly created zone.
 locals {
-  route53_zone_id = var.route53_zone_id != "" ? var.route53_zone_id : try(aws_route53_zone.main[0].zone_id, "")
-  domain_enabled  = var.domain_name != "" && (var.route53_zone_id != "" || var.create_route53_zone)
+  route53_zone_id    = var.route53_zone_id != "" ? var.route53_zone_id : try(aws_route53_zone.main[0].zone_id, "")
+  domain_enabled     = var.domain_name != "" && (var.route53_zone_id != "" || var.create_route53_zone)
+  cloudfront_enabled = local.domain_enabled && var.enable_cloudfront
 }
 
 # Request a wildcard certificate for CloudFront in its required region.
 resource "aws_acm_certificate" "cloudfront" {
   provider = aws.us_east_1
-  count    = local.domain_enabled ? 1 : 0
+  count    = local.cloudfront_enabled ? 1 : 0
 
   domain_name               = var.domain_name
   subject_alternative_names = ["*.${var.domain_name}"]
@@ -183,11 +184,15 @@ resource "aws_acm_certificate" "alb" {
   }
 }
 
-# Use one shared set of validation records for both certificates.
+# Use CloudFront validation options when enabled; otherwise validate the ALB certificate.
 locals {
-  cloudfront_validation_options = local.domain_enabled ? {
+  certificate_validation_options = local.domain_enabled ? {
     (var.domain_name) = one([
-      for option in aws_acm_certificate.cloudfront[0].domain_validation_options :
+      for option in(
+        local.cloudfront_enabled
+        ? aws_acm_certificate.cloudfront[0].domain_validation_options
+        : aws_acm_certificate.alb[0].domain_validation_options
+      ) :
       option if option.domain_name == var.domain_name
     ])
   } : {}
@@ -195,7 +200,7 @@ locals {
 
 # Publish DNS records that prove control of the certificate domain names.
 resource "aws_route53_record" "certificate_validation" {
-  for_each = local.cloudfront_validation_options
+  for_each = local.certificate_validation_options
 
   zone_id         = local.route53_zone_id
   name            = each.value.resource_record_name
@@ -208,7 +213,7 @@ resource "aws_route53_record" "certificate_validation" {
 # Wait for Route 53 validation before exposing the CloudFront certificate ARN.
 resource "aws_acm_certificate_validation" "cloudfront" {
   provider = aws.us_east_1
-  count    = local.domain_enabled ? 1 : 0
+  count    = local.cloudfront_enabled ? 1 : 0
 
   certificate_arn         = aws_acm_certificate.cloudfront[0].arn
   validation_record_fqdns = [for record in aws_route53_record.certificate_validation : record.fqdn]
