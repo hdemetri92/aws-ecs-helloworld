@@ -120,9 +120,11 @@ changing delegation, preserve and recreate any DNS records you still need
 delegation propagates, run the normal shared apply with the same domain values
 so Terraform can create certificates and validation records.
 
-The production root then creates CloudFront aliases for the apex, `www`, and
-`app` hostnames. Do not change registrar nameservers until the Route 53 hosted
-zone exists and its nameservers have been recorded.
+The production root then creates CloudFront aliases for the apex, `www`, `app`,
+and production subdomain hostnames. The production subdomain defaults to
+`prod`; override it with the `PRODUCTION_SUBDOMAIN` Actions variable when
+needed. Do not change registrar nameservers until the Route 53 hosted zone
+exists and its nameservers have been recorded.
 
 ## Migration caution
 
