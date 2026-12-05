@@ -50,6 +50,7 @@ jobs:
               - '!terraform/shared/state-bootstrap/**'
             app:
               - 'python_service/**'
+              - 'frontend/**'
               - 'tests/**'
               - 'Dockerfile'
               - '.dockerignore'
@@ -208,6 +209,7 @@ jobs:
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME || '' }}
       TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID || '' }}
       TF_VAR_create_route53_zone: ${{ vars.CREATE_ROUTE53_ZONE || 'true' }}
+      TF_VAR_enable_cloudfront: ${{ vars.ENABLE_CLOUDFRONT || 'false' }}
       TF_VAR_terraform_state_bucket: ${{ vars.TF_STATE_BUCKET }}
       TF_VAR_shared_state_key: hello-saas/shared/terraform.tfstate
       TF_VAR_production_state_key: hello-saas/production/terraform.tfstate

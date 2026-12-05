@@ -1,19 +1,19 @@
-# Prefer the production HTTPS hostname when CloudFront is configured.
+# Prefer the production HTTPS hostname when DNS is configured.
 output "application_url" {
   description = "Production HTTPS URL when custom DNS is configured, otherwise the ALB URL."
-  value       = local.cloudfront_enabled ? "https://${var.production_subdomain}.${local.domain_name}" : module.service.application_url
+  value       = local.domain_enabled ? "https://${var.production_subdomain}.${local.domain_name}" : module.service.application_url
 }
 
 # Custom vanity URL, omitted when shared DNS/TLS is not configured.
 output "custom_domain_url" {
   description = "Custom HTTPS frontend URL at the apex domain when configured."
-  value       = local.cloudfront_enabled ? "https://${local.domain_name}" : null
+  value       = local.domain_enabled ? "https://${local.domain_name}" : null
 }
 
-# WWW hostname served by the same CloudFront frontend distribution.
+# WWW hostname uses the configured CloudFront or direct ALB path.
 output "www_domain_url" {
   description = "Custom HTTPS frontend URL at the www hostname when configured."
-  value       = local.cloudfront_enabled ? "https://www.${local.domain_name}" : null
+  value       = local.domain_enabled ? "https://www.${local.domain_name}" : null
 }
 
 # Shared bucket used by the frontend publishing workflow.

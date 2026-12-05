@@ -33,6 +33,8 @@ locals {
   cloudfront_enabled = data.terraform_remote_state.shared.outputs.cloudfront_enabled
   domain_name        = data.terraform_remote_state.shared.outputs.domain_name
   zone_id            = data.terraform_remote_state.shared.outputs.route53_zone_id
+  domain_enabled     = local.domain_name != "" && local.zone_id != ""
+  alb_https_enabled  = local.domain_enabled
 }
 
 # Provision public, private, and isolated subnet tiers with per-AZ NAT.
@@ -63,6 +65,7 @@ module "service" {
   task_cpu                = var.task_cpu
   task_memory             = var.task_memory
   cloudfront_enabled      = local.cloudfront_enabled
+  alb_https_enabled       = local.alb_https_enabled
   alb_certificate_arn     = data.terraform_remote_state.shared.outputs.alb_certificate_arn
   alb_deletion_protection = var.alb_deletion_protection
 }
@@ -256,63 +259,63 @@ resource "aws_route53_record" "origin" {
   }
 }
 
-# Publish the app hostname as an alias to CloudFront.
+# Publish the app hostname to CloudFront or directly to the ALB.
 resource "aws_route53_record" "application" {
-  count = local.cloudfront_enabled ? 1 : 0
+  count = local.domain_enabled ? 1 : 0
 
   zone_id = local.zone_id
   name    = "app.${local.domain_name}"
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.app[0].domain_name
-    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
-    evaluate_target_health = false
+    name                   = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].domain_name : module.service.load_balancer_dns_name
+    zone_id                = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].hosted_zone_id : module.service.load_balancer_zone_id
+    evaluate_target_health = !local.cloudfront_enabled
   }
 }
 
-# Publish the production hostname as an alias to CloudFront.
+# Publish the production hostname to CloudFront or directly to the ALB.
 resource "aws_route53_record" "production" {
-  count = local.cloudfront_enabled ? 1 : 0
+  count = local.domain_enabled ? 1 : 0
 
   zone_id = local.zone_id
   name    = "${var.production_subdomain}.${local.domain_name}"
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.app[0].domain_name
-    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
-    evaluate_target_health = false
+    name                   = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].domain_name : module.service.load_balancer_dns_name
+    zone_id                = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].hosted_zone_id : module.service.load_balancer_zone_id
+    evaluate_target_health = !local.cloudfront_enabled
   }
 }
 
-# Publish the apex domain as an alias to the CloudFront frontend.
+# Publish the apex hostname to CloudFront or directly to the ALB.
 resource "aws_route53_record" "apex" {
-  count = local.cloudfront_enabled ? 1 : 0
+  count = local.domain_enabled ? 1 : 0
 
   zone_id = local.zone_id
   name    = local.domain_name
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.app[0].domain_name
-    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
-    evaluate_target_health = false
+    name                   = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].domain_name : module.service.load_balancer_dns_name
+    zone_id                = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].hosted_zone_id : module.service.load_balancer_zone_id
+    evaluate_target_health = !local.cloudfront_enabled
   }
 }
 
-# Publish the www hostname as an alias to the same CloudFront frontend.
+# Publish the www hostname to CloudFront or directly to the ALB.
 resource "aws_route53_record" "www" {
-  count = local.cloudfront_enabled ? 1 : 0
+  count = local.domain_enabled ? 1 : 0
 
   zone_id = local.zone_id
   name    = "www.${local.domain_name}"
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.app[0].domain_name
-    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
-    evaluate_target_health = false
+    name                   = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].domain_name : module.service.load_balancer_dns_name
+    zone_id                = local.cloudfront_enabled ? aws_cloudfront_distribution.app[0].hosted_zone_id : module.service.load_balancer_zone_id
+    evaluate_target_health = !local.cloudfront_enabled
   }
 }
 

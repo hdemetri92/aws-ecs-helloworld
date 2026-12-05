@@ -40,6 +40,13 @@ variable "create_route53_zone" {
   default     = false
 }
 
+# CloudFront requires AWS account verification; direct ALB HTTPS is used by default.
+variable "enable_cloudfront" {
+  description = "Create CloudFront and its us-east-1 certificate when the AWS account is approved."
+  type        = bool
+  default     = false
+}
+
 # Pre-created S3 bucket containing independent shared and production state files.
 variable "terraform_state_bucket" {
   description = "Pre-created S3 bucket used for Terraform state."

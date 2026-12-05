@@ -21,15 +21,16 @@ terraform/
 [`terraform/shared`](../terraform/shared) owns account/environment resources
 consumed by deployments: the GitHub Actions IAM users, immutable ECR repository,
 private versioned frontend bucket, optional Route 53 hosted zone, and
-DNS-validated ACM certificates. CloudFront's viewer certificate is requested
-in `us-east-1`; the ALB certificate is requested in the configured AWS region.
+DNS-validated ACM certificates. The regional ALB certificate supports direct
+HTTPS. CloudFront is opt-in; its viewer certificate is requested in `us-east-1`
+only when `enable_cloudfront` is true.
 
 ### Production root
 
 [`terraform/production`](../terraform/production) reads shared resource
 identifiers through Terraform remote state. It provisions the production VPC,
-ECS/Fargate service, ALB, CloudFront distribution and aliases when a domain is
-configured, and optional RDS.
+ECS/Fargate service and ALB. With a domain, Route 53 aliases target either the
+ALB directly or CloudFront when enabled. Optional RDS is separate.
 
 ### Reusable modules
 
@@ -120,11 +121,15 @@ changing delegation, preserve and recreate any DNS records you still need
 delegation propagates, run the normal shared apply with the same domain values
 so Terraform can create certificates and validation records.
 
-The production root then creates CloudFront aliases for the apex, `www`, `app`,
-and production subdomain hostnames. The production subdomain defaults to
-`prod`; override it with the `PRODUCTION_SUBDOMAIN` Actions variable when
-needed. Do not change registrar nameservers until the Route 53 hosted zone
-exists and its nameservers have been recorded.
+The production root creates aliases for the apex, `www`, `app`, and production
+subdomain hostnames. By default these target the ALB, which serves HTTPS with
+the regional certificate. Set the GitHub Actions variable
+`ENABLE_CLOUDFRONT=true` only when the AWS account is approved to create
+CloudFront distributions; then the aliases target CloudFront instead. The
+production subdomain defaults to `prod`; override it with the
+`PRODUCTION_SUBDOMAIN` Actions variable when needed. Do not change registrar
+nameservers until the Route 53 hosted zone exists and its nameservers have been
+recorded.
 
 ## Migration caution
 
