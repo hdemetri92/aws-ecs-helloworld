@@ -142,7 +142,7 @@ resource "aws_route53_zone" "main" {
 # Reuse an existing zone if supplied, otherwise use the newly created zone.
 locals {
   route53_zone_id = var.route53_zone_id != "" ? var.route53_zone_id : try(aws_route53_zone.main[0].zone_id, "")
-  domain_enabled  = var.domain_name != "" && local.route53_zone_id != ""
+  domain_enabled  = var.domain_name != "" && (var.route53_zone_id != "" || var.create_route53_zone)
 }
 
 # Request a wildcard certificate for CloudFront in its required region.
@@ -186,8 +186,10 @@ resource "aws_acm_certificate" "alb" {
 # Use one shared set of validation records for both certificates.
 locals {
   cloudfront_validation_options = local.domain_enabled ? {
-    for option in aws_acm_certificate.cloudfront[0].domain_validation_options :
-    option.resource_record_name => option
+    (var.domain_name) = one([
+      for option in aws_acm_certificate.cloudfront[0].domain_validation_options :
+      option if option.domain_name == var.domain_name
+    ])
   } : {}
 }
 
