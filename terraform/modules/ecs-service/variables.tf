@@ -34,15 +34,21 @@ variable "ecr_repository_url" {
   type        = string
 }
 
-# Enables HTTPS origin traffic and CloudFront-only ALB ingress.
+# Restricts ALB HTTPS ingress to CloudFront when the distribution is enabled.
 variable "cloudfront_enabled" {
-  description = "Restrict ALB ingress to CloudFront and enable HTTPS origin traffic."
+  description = "Restrict ALB HTTPS ingress to CloudFront's origin-facing prefix list."
   type        = bool
 }
 
-# Regional ACM certificate attached to the ALB when CloudFront is enabled.
+# Enables TLS directly on the ALB using its regional ACM certificate.
+variable "alb_https_enabled" {
+  description = "Enable HTTPS and HTTP-to-HTTPS redirects on the ALB."
+  type        = bool
+}
+
+# Regional ACM certificate attached to the ALB when HTTPS is enabled.
 variable "alb_certificate_arn" {
-  description = "Regional ACM certificate ARN used by the ALB when CloudFront is enabled."
+  description = "Regional ACM certificate ARN used by the ALB when HTTPS is enabled."
   type        = string
 }
 
