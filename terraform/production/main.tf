@@ -124,6 +124,7 @@ resource "aws_cloudfront_distribution" "app" {
     local.domain_name,
     "www.${local.domain_name}",
     "app.${local.domain_name}",
+    "${var.production_subdomain}.${local.domain_name}",
   ]
   price_class         = var.cloudfront_price_class
   default_root_object = "index.html"
@@ -270,6 +271,21 @@ resource "aws_route53_record" "application" {
   }
 }
 
+# Publish the production hostname as an alias to CloudFront.
+resource "aws_route53_record" "production" {
+  count = local.cloudfront_enabled ? 1 : 0
+
+  zone_id = local.zone_id
+  name    = "${var.production_subdomain}.${local.domain_name}"
+  type    = "A"
+
+  alias {
+    name                   = aws_cloudfront_distribution.app[0].domain_name
+    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
 # Publish the apex domain as an alias to the CloudFront frontend.
 resource "aws_route53_record" "apex" {
   count = local.cloudfront_enabled ? 1 : 0
@@ -306,6 +322,21 @@ resource "aws_route53_record" "application_ipv6" {
 
   zone_id = local.zone_id
   name    = "app.${local.domain_name}"
+  type    = "AAAA"
+
+  alias {
+    name                   = aws_cloudfront_distribution.app[0].domain_name
+    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+# Enable IPv6 resolution for the production hostname.
+resource "aws_route53_record" "production_ipv6" {
+  count = local.cloudfront_enabled ? 1 : 0
+
+  zone_id = local.zone_id
+  name    = "${var.production_subdomain}.${local.domain_name}"
   type    = "AAAA"
 
   alias {

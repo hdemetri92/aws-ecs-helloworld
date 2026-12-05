@@ -12,6 +12,21 @@ variable "name" {
   default     = "hello-saas"
 }
 
+# Subdomain label used for the production application URL.
+variable "production_subdomain" {
+  description = "Production hostname label under the configured domain."
+  type        = string
+  default     = "prod"
+
+  validation {
+    condition = (
+      can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", var.production_subdomain)) &&
+      !contains(["app", "www"], var.production_subdomain)
+    )
+    error_message = "production_subdomain must be a valid lowercase DNS label distinct from app and www."
+  }
+}
+
 # Commit-specific immutable image tag selected for this deployment.
 variable "image_tag" {
   description = "Immutable image tag deployed to ECS."
