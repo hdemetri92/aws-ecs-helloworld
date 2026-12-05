@@ -1,7 +1,7 @@
-# Prefer HTTPS CloudFront when configured; otherwise expose the study ALB URL.
+# Prefer the production HTTPS hostname when CloudFront is configured.
 output "application_url" {
-  description = "HTTPS CloudFront URL when custom DNS is configured, otherwise the ALB URL."
-  value       = local.cloudfront_enabled ? "https://${aws_cloudfront_distribution.app[0].domain_name}" : module.service.application_url
+  description = "Production HTTPS URL when custom DNS is configured, otherwise the ALB URL."
+  value       = local.cloudfront_enabled ? "https://${var.production_subdomain}.${local.domain_name}" : module.service.application_url
 }
 
 # Custom vanity URL, omitted when shared DNS/TLS is not configured.

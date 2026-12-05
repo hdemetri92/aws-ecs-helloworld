@@ -60,6 +60,7 @@ Add these repository Actions variables:
 | `DOMAIN_NAME` | Optional apex domain; leave unset for ALB HTTP mode |
 | `ROUTE53_ZONE_ID` | Optional existing Route 53 hosted-zone ID |
 | `CREATE_ROUTE53_ZONE` | Set to `true` when shared Terraform creates the zone |
+| `PRODUCTION_SUBDOMAIN` | Production hostname label; defaults to `prod` |
 | `AWS_PLAN_ENABLED` | Set to `true` to run read-only plans on pull requests |
 | `ENABLE_DATABASE` | Optional `true` to enable PostgreSQL |
 | `DATABASE_MULTI_AZ` | Optional `true` to enable Multi-AZ RDS |
