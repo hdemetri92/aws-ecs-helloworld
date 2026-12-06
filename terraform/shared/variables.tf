@@ -23,7 +23,7 @@ variable "ecr_repository_name" {
 variable "domain_name" {
   description = "Apex domain for the application, such as example.com. Leave empty to defer DNS and TLS."
   type        = string
-  default     = ""
+  default     = "gocoinage.com"
 }
 
 # Existing Route 53 zone ID; use instead of creating a zone in this root.
@@ -37,7 +37,7 @@ variable "route53_zone_id" {
 variable "create_route53_zone" {
   description = "Create a Route 53 hosted zone for domain_name. Registrar delegation remains a manual prerequisite."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # CloudFront requires AWS account verification; direct ALB HTTPS is used by default.
