@@ -38,7 +38,7 @@ variable "image_tag" {
 variable "desired_count" {
   description = "Minimum ECS task count across Availability Zones."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 # Autoscaling ceiling for the ECS service.
