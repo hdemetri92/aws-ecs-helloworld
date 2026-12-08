@@ -5,5 +5,4 @@ __pycache__
 .venv
 infra
 tests
-frontend
 README.md
