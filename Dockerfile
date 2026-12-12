@@ -10,8 +10,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY python_service ./python_service
 
-COPY frontend ./frontend
-
 RUN useradd --create-home --uid 10001 appuser
 USER appuser
 
