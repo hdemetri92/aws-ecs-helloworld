@@ -4,6 +4,5 @@ __pycache__
 *.py[cod]
 .venv
 infra
-frontend
 tests
 README.md
